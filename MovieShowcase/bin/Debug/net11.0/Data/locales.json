@@ -1,0 +1,128 @@
+{
+    "en-US": {
+        "bogusLocale": "en",
+        "genres": [
+            "Sci-Fi",
+            "Drama",
+            "Thriller",
+            "Comedy",
+            "Mystery",
+            "Action"
+        ],
+        "titleAdjectives": [
+            "Silent",
+            "Crimson",
+            "Orbital",
+            "Velvet",
+            "Iron",
+            "Neon"
+        ],
+        "titleNouns": [
+            "Horizon",
+            "Protocol",
+            "Echo",
+            "Harbor",
+            "Mirage",
+            "Signal"
+        ],
+        "taglines": [
+            "THIS FALL",
+            "NO RETURN",
+            "ONE NIGHT",
+            "BEYOND THE FRAME"
+        ],
+        "reviewTemplates": [
+            "Sharp pacing and a memorable third act.",
+            "Strong lead performances, though the finale rushes.",
+            "Visually bold with an unexpectedly warm core."
+        ]
+    },
+    "de-DE": {
+        "bogusLocale": "de",
+        "genres": [
+            "Drama",
+            "Thriller",
+            "Komödie",
+            "Sci-Fi",
+            "Krimi",
+            "Abenteuer"
+        ],
+        "titleAdjectives": [
+            "Stilles",
+            "Rotes",
+            "Dunkles",
+            "Goldenes",
+            "Kaltes",
+            "Fernes"
+        ],
+        "titleNouns": [
+            "Signal",
+            "Ufer",
+            "Archiv",
+            "Echo",
+            "Fenster",
+            "Netz"
+        ],
+        "taglines": [
+            "DIESEN HERBST",
+            "KEIN ZURÜCK",
+            "IM SCHATTEN",
+            "NEUES KINO"
+        ],
+        "reviewTemplates": [
+            "Dichte Atmosphäre und präzise Kameraarbeit.",
+            "Überzeugendes Ensemble mit kleinen Längen in der Mitte.",
+            "Mutige Inszenierung, die lange nachwirkt."
+        ]
+    },
+    "bn-BD": {
+        "bogusLocale": null,
+        "personNames": [
+            "তানভীর আহমেদ",
+            "নুসরাত জাহান",
+            "রফিকুল ইসলাম",
+            "ফারহানা রহমান",
+            "মাহমুদুল হাসান",
+            "সাদিয়া আফরিন",
+            "তারিক আজিজ",
+            "মেহেদী করিম",
+            "শারমিন আক্তার",
+            "আরিফুল হক"
+        ],
+        "genres": [
+            "সায়েন্স ফিকশন",
+            "নাটক",
+            "থ্রিলার",
+            "কমেডি",
+            "রহস্য",
+            "অ্যাকশন"
+        ],
+        "titleAdjectives": [
+            "নীরব",
+            "রক্তিম",
+            "কক্ষপথীয়",
+            "মখমলি",
+            "লৌহ",
+            "নিয়ন"
+        ],
+        "titleNouns": [
+            "দিগন্ত",
+            "প্রোটোকল",
+            "প্রতিধ্বনি",
+            "বন্দর",
+            "মরীচিকা",
+            "সংকেত"
+        ],
+        "taglines": [
+            "এই শরতে",
+            "ফেরা নেই",
+            "এক রাতে",
+            "ফ্রেমের বাইরে"
+        ],
+        "reviewTemplates": [
+            "ধারালো গতি আর মনে রাখার মতো তৃতীয় অঙ্ক।",
+            "প্রধান অভিনেতাদের দারুণ কাজ, তবে শেষটা একটু দ্রুত।",
+            "দৃশ্যগতভাবে সাহসী এবং ভেতরে অপ্রত্যাশিত উষ্ণতা।"
+        ]
+    }
+}

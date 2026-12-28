@@ -1,0 +1,53 @@
+:root {
+    --surface-bg: #f6f7f9;
+    --card-border: rgba(15, 23, 42, 0.08);
+    --accent: #0d6efd;
+}
+
+body {
+    background-color: var(--surface-bg);
+    color: #1e293b;
+}
+
+.card {
+    border-color: var(--card-border);
+}
+
+.lang-box .form-control,
+.lang-box .form-select {
+    background-color: #ffffff;
+}
+
+#movies-table tbody tr[data-key] {
+    transition: background-color 0.12s ease;
+}
+
+#movies-table tbody tr[data-key]:hover {
+    background-color: rgba(13, 110, 253, 0.04);
+}
+
+#movies-table tbody tr[data-detail-for]>td {
+    border-top: 0;
+}
+
+#gallery-container .card {
+    border-radius: 0.65rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#gallery-container .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1.25rem rgba(15, 23, 42, 0.08) !important;
+}
+
+#trailer-canvas {
+    aspect-ratio: 16 / 9;
+    max-height: 70vh;
+    background-color: #090d16;
+}
+
+@media (max-width: 576px) {
+    .lang-box {
+        min-width: 150px !important;
+    }
+}

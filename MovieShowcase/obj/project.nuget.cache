@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "3rV5buHwSfU=",
+  "success": true,
+  "projectFilePath": "D:\\.NET Projects\\MovieShowcase\\MovieShowcase\\MovieShowcase.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\HP\\.nuget\\packages\\bogus\\35.6.5\\bogus.35.6.5.nupkg.sha512"
+  ],
+  "logs": []
+}
