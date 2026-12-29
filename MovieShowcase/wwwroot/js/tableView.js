@@ -2,9 +2,18 @@ const moviesTbody = document.getElementById('movies-tbody');
 const moviesByIndex = new Map();
 let openIndex = null;
 
-export function renderMoviesTable(movies, startIndex = 0, clear = false) {
+const FREEZE_PALETTE = {
+    'poster-noir': ['#0b0d12', '#262b38', '#f5c518'],
+    'widescreen-ember': ['#180907', '#7a1c12', '#ffb347'],
+    'cinema-steel': ['#09131c', '#1e3a52', '#9bd0ff'],
+    'amber-vignette': ['#191106', '#5c3a10', '#ffd27d']
+};
+
+export function renderMoviesTable(movies, startIndex = 0, clear = true) {
     if (!moviesTbody) return;
-    if (clear) moviesByIndex.clear();
+    if (clear || startIndex === 0) {
+        moviesByIndex.clear();
+    }
     openIndex = null;
 
     const fragment = document.createDocumentFragment();
@@ -14,7 +23,7 @@ export function renderMoviesTable(movies, startIndex = 0, clear = false) {
         moviesByIndex.set(key, movie);
 
         const tr = document.createElement('tr');
-        tr.dataset.key = key;
+        tr.dataset.key = String(key);
         tr.style.cursor = 'pointer';
         tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
 
@@ -27,7 +36,7 @@ export function renderMoviesTable(movies, startIndex = 0, clear = false) {
 
         const detailTr = document.createElement('tr');
         detailTr.className = 'd-none bg-light';
-        detailTr.dataset.detailFor = key;
+        detailTr.dataset.detailFor = String(key);
         detailTr.innerHTML = '<td colspan="5"></td>';
 
         tr.addEventListener('click', () => toggleRow(key, detailTr));
@@ -38,7 +47,7 @@ export function renderMoviesTable(movies, startIndex = 0, clear = false) {
 }
 
 export function updateTableMetrics(metricsList) {
-    if (!moviesTbody) return;
+    if (!moviesTbody || !Array.isArray(metricsList)) return;
 
     for (const m of metricsList) {
         const movie = moviesByIndex.get(m.index);
@@ -77,12 +86,19 @@ function toggleRow(key, detailTr) {
 }
 
 function fillDetail(td, movie) {
-    const reviews = movie.reviews ?? [];
+    const reviews = Array.isArray(movie.reviews) ? movie.reviews : [];
+    const spec = movie.trailer ?? {};
+    const palette = FREEZE_PALETTE[spec.freezeFrameStyle] || FREEZE_PALETTE['poster-noir'];
+    const billing = spec.titleAnimation?.billingLine || '';
+
     td.innerHTML = `
-        <div class="p-3 d-flex flex-column flex-md-row gap-3">
-            <div class="border rounded p-3 bg-dark text-white" style="min-width: 240px;">
-                <div class="fw-semibold my-2" data-title></div>
-                <button type="button" class="btn btn-sm btn-primary" data-play></button>
+        <div class="p-3 d-flex flex-column flex-md-row gap-3 align-items-start">
+            <div class="border rounded p-3 text-center d-flex flex-column justify-content-between" data-freeze style="min-width: 260px; min-height: 132px;">
+                <div>
+                    <div class="fw-bold text-uppercase" data-title></div>
+                    <div class="small mt-1 text-white-50" data-billing></div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary mt-3" data-play></button>
             </div>
             <div class="flex-grow-1 small">
                 <div class="fw-semibold mb-1" data-likes></div>
@@ -90,9 +106,25 @@ function fillDetail(td, movie) {
             </div>
         </div>`;
 
-    td.querySelector('[data-title]').textContent = movie.title ?? '';
-    td.querySelector('[data-play]').textContent = movie.uiLabels?.playTrailer ?? '';
-    td.querySelector('[data-likes]').textContent = `${movie.uiLabels?.likes ?? ''}: ${movie.likes ?? 0}`;
+    const freezeEl = td.querySelector('[data-freeze]');
+    freezeEl.style.background = `linear-gradient(135deg, ${palette[0]}, ${palette[1]})`;
+
+    const titleEl = td.querySelector('[data-title]');
+    titleEl.style.color = palette[2];
+    titleEl.textContent = spec.freezeFrameCaption || movie.title || '';
+
+    const billingEl = td.querySelector('[data-billing]');
+    billingEl.textContent = billing;
+    billingEl.classList.toggle('d-none', !billing);
+
+    const playBtn = td.querySelector('[data-play]');
+    playBtn.textContent = movie.uiLabels?.playTrailer || 'Play Trailer';
+    playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.dispatchEvent(new CustomEvent('movie:play-trailer', { detail: movie }));
+    });
+
+    td.querySelector('[data-likes]').textContent = `${movie.uiLabels?.likes || 'Likes'}: ${movie.likes ?? 0}`;
 
     const ul = td.querySelector('[data-reviews]');
     for (const r of reviews) {
@@ -101,9 +133,4 @@ function fillDetail(td, movie) {
         li.textContent = typeof r === 'string' ? r : `${r.author}: ${r.text}`;
         ul.appendChild(li);
     }
-
-    td.querySelector('[data-play]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.dispatchEvent(new CustomEvent('movie:play-trailer', { detail: movie }));
-    });
 }

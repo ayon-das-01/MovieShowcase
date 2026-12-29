@@ -12,6 +12,7 @@ const els = {
     viewRadios: document.querySelectorAll('input[name="view-mode"]'),
     tableWrap: document.getElementById('movies-table')?.closest('.table-responsive'),
     galleryWrap: document.getElementById('gallery-container'),
+    paginationBar: document.getElementById('prev-page-btn')?.closest('.pagination, .d-flex, nav') ?? null,
     prevPage: document.getElementById('prev-page-btn'),
     nextPage: document.getElementById('next-page-btn'),
     pageLabel: document.getElementById('page-indicator')
@@ -36,11 +37,12 @@ function readControlsIntoNextState() {
     const likes = clampStep(els.likesRange?.value ?? state.likes);
     const reviews = clampStep(els.reviewsInput?.value ?? state.reviews);
     const checkedView = [...(els.viewRadios ?? [])].find((r) => r.checked)?.value ?? state.viewMode;
+    const rawSeed = (els.seed?.value ?? '').trim();
 
     return {
         ...state,
         locale: els.lang?.value || state.locale,
-        seed: (els.seed?.value || state.seed).trim(),
+        seed: rawSeed || state.seed,
         likes,
         reviews,
         viewMode: checkedView
@@ -48,6 +50,8 @@ function readControlsIntoNextState() {
 }
 
 function syncControlLabels() {
+    if (els.lang && els.lang.value !== state.locale) els.lang.value = state.locale;
+    if (els.seed && els.seed.value !== state.seed) els.seed.value = state.seed;
     if (els.likesValue) els.likesValue.textContent = state.likes.toFixed(1);
     if (els.likesRange) els.likesRange.value = String(state.likes);
     if (els.reviewsInput) els.reviewsInput.value = state.reviews.toFixed(1);
@@ -59,10 +63,15 @@ function syncViewVisibility() {
     const isGallery = state.viewMode === 'gallery';
     els.tableWrap?.classList.toggle('d-none', isGallery);
     els.galleryWrap?.classList.toggle('d-none', !isGallery);
+    els.paginationBar?.classList.toggle('d-none', isGallery);
 }
 
 async function getLocaleAssets(locale) {
-    if (cachedLocale === locale && cachedTrailerClips.length > 0 && Object.keys(cachedUiLabels).length > 0) {
+    if (
+        cachedLocale === locale &&
+        cachedTrailerClips.length > 0 &&
+        Object.keys(cachedUiLabels).length > 0
+    ) {
         return { trailerClips: cachedTrailerClips, uiLabels: cachedUiLabels };
     }
 
@@ -71,15 +80,24 @@ async function getLocaleAssets(locale) {
         fetchUiLabels(locale)
     ]);
 
-    cachedLocale = locale;
-    cachedTrailerClips = Array.isArray(clips) ? clips : [];
-    cachedUiLabels = labels && typeof labels === 'object' ? labels : {};
+    const resolvedClips = Array.isArray(clips) ? clips : [];
+    const resolvedLabels = labels && typeof labels === 'object' ? labels : {};
 
-    return { trailerClips: cachedTrailerClips, uiLabels: cachedUiLabels };
+    if (resolvedClips.length > 0 && Object.keys(resolvedLabels).length > 0) {
+        cachedLocale = locale;
+        cachedTrailerClips = resolvedClips;
+        cachedUiLabels = resolvedLabels;
+    }
+
+    return { trailerClips: resolvedClips, uiLabels: resolvedLabels };
 }
 
 function enrichMovies(movies, trailerClips, uiLabels) {
-    return movies.map((m) => ({ ...m, trailerClips, uiLabels }));
+    return (Array.isArray(movies) ? movies : []).map((m) => ({
+        ...m,
+        trailerClips,
+        uiLabels: m.uiLabels ?? uiLabels
+    }));
 }
 
 async function applyStateChange(prev, { forceFull = false, keepPage = false } = {}) {
@@ -103,6 +121,8 @@ async function applyStateChange(prev, { forceFull = false, keepPage = false } = 
 
             const movies = enrichMovies(rawMovies, trailerClips, uiLabels);
             const startIndex = (state.page - 1) * state.pageSize;
+            if (els.nextPage) els.nextPage.disabled = movies.length < state.pageSize;
+
             if (state.viewMode === 'table') {
                 renderMoviesTable(movies, startIndex, true);
             } else {
@@ -125,7 +145,7 @@ async function applyStateChange(prev, { forceFull = false, keepPage = false } = 
             return;
         }
 
-        if (keepPage) {
+        if (keepPage && state.viewMode === 'table') {
             const [rawMovies, { trailerClips, uiLabels }] = await Promise.all([
                 fetchMoviesPage(state),
                 getLocaleAssets(state.locale)
@@ -133,7 +153,15 @@ async function applyStateChange(prev, { forceFull = false, keepPage = false } = 
             if (requestId !== activeRequestId) return;
 
             const movies = enrichMovies(rawMovies, trailerClips, uiLabels);
-            renderMoviesTable(movies, (state.page - 1) * state.pageSize, false);
+            if (movies.length === 0 && state.page > 1) {
+                state.page = prev.page;
+                syncControlLabels();
+                if (els.nextPage) els.nextPage.disabled = true;
+                return;
+            }
+
+            if (els.nextPage) els.nextPage.disabled = movies.length < state.pageSize;
+            renderMoviesTable(movies, (state.page - 1) * state.pageSize, true);
         }
     } catch (err) {
         console.error(err);

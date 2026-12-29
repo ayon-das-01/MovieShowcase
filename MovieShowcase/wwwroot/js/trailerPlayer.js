@@ -1,10 +1,10 @@
 const FILTER_MAP = {
     'none': 'none',
-    'teal-orange': 'contrast(1.18) saturate(1.25) hue-rotate(-8deg)',
-    'noir': 'grayscale(1) contrast(1.45) brightness(0.9)',
-    'bleach-bypass': 'contrast(1.35) saturate(0.55) brightness(1.05)',
-    'warm-grade': 'sepia(0.28) contrast(1.12) saturate(1.2)',
-    'cool-grade': 'hue-rotate(15deg) saturate(1.15) contrast(1.1)'
+    'teal-orange': 'contrast(1.22) saturate(1.3) hue-rotate(-10deg)',
+    'noir': 'grayscale(1) contrast(1.5) brightness(0.88)',
+    'bleach-bypass': 'contrast(1.38) saturate(0.5) brightness(1.06)',
+    'warm-grade': 'sepia(0.32) contrast(1.15) saturate(1.25)',
+    'cool-grade': 'hue-rotate(18deg) saturate(1.2) contrast(1.12)'
 };
 
 const PALETTE_MAP = {
@@ -14,12 +14,23 @@ const PALETTE_MAP = {
     'amber-vignette': ['#191106', '#5c3a10', '#ffd27d']
 };
 
+const LAYOUTS = ['full', 'split-v', 'split-h', 'pip-corner', 'triptych'];
+const TITLE_MODES = ['center-slam', 'lower-third', 'top-left-slate', 'split-wipe'];
+const SCALES = {
+    minor: [0, 2, 3, 5, 7, 8, 10],
+    dorian: [0, 2, 3, 5, 7, 9, 10],
+    phrygian: [0, 1, 3, 5, 7, 8, 10],
+    lydian: [0, 2, 4, 6, 7, 9, 11]
+};
+
 let modalInstance = null;
 let animFrameId = null;
 let audioCtx = null;
+let scoreTimerId = null;
 let firedHits = new Set();
 let clipVideos = [];
 let clipUrlsLoaded = '';
+let activeSegmentKey = '';
 
 function ensureModal() {
     let modalEl = document.getElementById('trailer-modal');
@@ -46,13 +57,17 @@ function ensureModal() {
       </div>
     `;
         document.body.appendChild(modalEl);
+
+        modalEl.addEventListener('hide.bs.modal', () => {
+            const active = document.activeElement;
+            if (active && modalEl.contains(active)) active.blur();
+        });
         modalEl.addEventListener('hidden.bs.modal', stopTrailer);
     }
 
     if (!modalInstance && window.bootstrap?.Modal) {
         modalInstance = new window.bootstrap.Modal(modalEl);
     }
-
     return modalEl;
 }
 
@@ -76,7 +91,188 @@ function makeRng(seedNum) {
     };
 }
 
+function pauseAllClips() {
+    for (const v of clipVideos) {
+        if (v && !v.paused) v.pause();
+    }
+}
+
+function ensureClipVideos(urls) {
+    const list = Array.isArray(urls) ? urls.filter(Boolean) : [];
+    const key = list.join('|');
+    if (key === clipUrlsLoaded) return;
+
+    pauseAllClips();
+    clipUrlsLoaded = key;
+    activeSegmentKey = '';
+
+    clipVideos = list.map((url) => {
+        const video = document.createElement('video');
+        video.src = url;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'auto';
+        video.loop = true;
+        return video;
+    });
+}
+
+function buildEditorialPlan(movie, spec, baseSeed, durationSeconds) {
+    const rng = makeRng(hashSeed(`${baseSeed}:plan`));
+    const rawSegments = Array.isArray(spec.segments) && spec.segments.length > 0
+        ? spec.segments
+        : null;
+
+    const segCount = rawSegments ? rawSegments.length : (4 + Math.floor(rng() * 4));
+    const weights = Array.from({ length: segCount }, () => 0.65 + rng() * 1.15);
+    const weightSum = weights.reduce((a, b) => a + b, 0);
+
+    let cursor = 0;
+    const segments = weights.map((w, i) => {
+        const base = rawSegments?.[i % rawSegments.length] ?? {};
+        const durationSec = i === segCount - 1
+            ? Math.max(0.6, durationSeconds - cursor)
+            : Math.max(0.65, (w / weightSum) * durationSeconds);
+        const startSec = cursor;
+        cursor += durationSec;
+
+        const clipCount = Math.max(1, clipVideos.length || 1);
+        const primaryClip = typeof base.clipIndex === 'number'
+            ? (base.clipIndex + Math.floor(rng() * clipCount)) % clipCount
+            : Math.floor(rng() * clipCount);
+        const secondaryClip = (primaryClip + 1 + Math.floor(rng() * Math.max(1, clipCount - 1))) % clipCount;
+
+        const zoomA = 1.0 + rng() * 0.14;
+        const zoomB = zoomA + (rng() - 0.42) * 0.28;
+
+        return {
+            startSec,
+            durationSec,
+            clipIndex: primaryClip,
+            secondaryClip,
+            layout: LAYOUTS[Math.floor(rng() * LAYOUTS.length)],
+            panStartX: 0.25 + rng() * 0.5,
+            panStartY: 0.25 + rng() * 0.5,
+            panEndX: 0.25 + rng() * 0.5,
+            panEndY: 0.25 + rng() * 0.5,
+            zoomStart: base.zoomStart ?? zoomA,
+            zoomEnd: base.zoomEnd ?? Math.max(1.0, zoomB),
+            playbackRate: base.playbackRate ?? (0.85 + rng() * 0.45),
+            filterPreset: base.filterPreset ?? Object.keys(FILTER_MAP)[Math.floor(rng() * 6)],
+            transitionOut: base.transitionOut ?? (rng() > 0.55 ? 'flash-white' : 'dip-black'),
+            clipOffsetSec: base.clipOffsetSec,
+            isActSlate: i > 0 && i < segCount - 1 && rng() < 0.22
+        };
+    });
+
+    const scaleKeys = Object.keys(SCALES);
+    const scaleName = scaleKeys[Math.floor(rng() * scaleKeys.length)];
+    const rootMidi = 43 + Math.floor(rng() * 12); // G2..F#3
+    const bpm = 96 + Math.floor(rng() * 44);
+
+    return {
+        segments,
+        titleMode: TITLE_MODES[Math.floor(rng() * TITLE_MODES.length)],
+        actLine: [
+            movie.genre,
+            movie.year ? `${movie.year}` : '',
+            spec.titleAnimation?.billingLine || ''
+        ].filter(Boolean).join(' · '),
+        score: {
+            scale: SCALES[scaleName],
+            rootMidi,
+            bpm,
+            pattern: Array.from({ length: 8 }, () => Math.floor(rng() * 7))
+        }
+    };
+}
+
+function seekVideoForSegment(video, baseSeed, segIndex, seg, slot) {
+    if (!video || video.readyState < 1) return;
+    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    const segDur = Math.max(0.5, seg.durationSec);
+    let target = 0;
+
+    if (slot === 0 && typeof seg.clipOffsetSec === 'number' && Number.isFinite(seg.clipOffsetSec)) {
+        target = Math.max(0, seg.clipOffsetSec);
+    } else if (dur > segDur + 0.3) {
+        const rng = makeRng(hashSeed(`${baseSeed}:seek:${segIndex}:${slot}:${seg.clipIndex}`));
+        target = rng() * (dur - segDur);
+    }
+
+    try {
+        video.currentTime = target;
+    } catch {
+        // Ignore before seekable
+    }
+}
+
+function syncVideosForSegment(seg, segIndex, baseSeed, shouldPlay) {
+    if (!clipVideos.length || !seg) return { primary: null, secondary: null };
+
+    const primaryIdx = seg.clipIndex % clipVideos.length;
+    const secondaryIdx = seg.secondaryClip % clipVideos.length;
+    const needed = new Set([primaryIdx]);
+    if (seg.layout !== 'full') needed.add(secondaryIdx);
+
+    for (let i = 0; i < clipVideos.length; i++) {
+        const v = clipVideos[i];
+        if (!needed.has(i) && v && !v.paused) v.pause();
+    }
+
+    const segKey = `${baseSeed}:${segIndex}:${primaryIdx}:${secondaryIdx}:${seg.startSec.toFixed(2)}`;
+    const primary = clipVideos[primaryIdx];
+    const secondary = clipVideos[secondaryIdx];
+
+    if (segKey !== activeSegmentKey) {
+        activeSegmentKey = segKey;
+        seekVideoForSegment(primary, baseSeed, segIndex, seg, 0);
+        if (needed.has(secondaryIdx) && secondary !== primary) {
+            seekVideoForSegment(secondary, baseSeed, segIndex, seg, 1);
+        }
+    }
+
+    if (primary) {
+        const rate = Number(seg.playbackRate) || 1;
+        if (primary.playbackRate !== rate) primary.playbackRate = rate;
+        if (shouldPlay && primary.readyState >= 2 && primary.paused) primary.play().catch(() => { });
+    }
+
+    if (needed.has(secondaryIdx) && secondary) {
+        const rate2 = Math.max(0.75, Math.min(1.5, (Number(seg.playbackRate) || 1) * 1.1));
+        if (secondary.playbackRate !== rate2) secondary.playbackRate = rate2;
+        if (shouldPlay && secondary.readyState >= 2 && secondary.paused) secondary.play().catch(() => { });
+    }
+
+    return { primary, secondary };
+}
+
+function drawCroppedVideo(ctx, video, x, y, w, h, zoom, panX, panY, filterStr) {
+    if (!video || video.readyState < 2) return false;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.filter = filterStr;
+
+    const vw = video.videoWidth || w;
+    const vh = video.videoHeight || h;
+    const scale = Math.max(w / vw, h / vh) * zoom;
+    const dw = vw * scale;
+    const dh = vh * scale;
+    const dx = x + (w - dw) * panX;
+    const dy = y + (h - dh) * panY;
+
+    ctx.drawImage(video, dx, dy, dw, dh);
+    ctx.restore();
+    return true;
+}
+
 function stopAudio() {
+    if (scoreTimerId !== null) {
+        clearInterval(scoreTimerId);
+        scoreTimerId = null;
+    }
     if (audioCtx) {
         audioCtx.close().catch(() => { });
         audioCtx = null;
@@ -89,58 +285,108 @@ function stopTrailer() {
         cancelAnimationFrame(animFrameId);
         animFrameId = null;
     }
-    for (const v of clipVideos) {
-        if (v) v.pause();
-    }
+    pauseAllClips();
+    activeSegmentKey = '';
     stopAudio();
 }
 
-function ensureClipVideos(urls) {
-    const list = Array.isArray(urls) ? urls : [];
-    const key = list.join('|');
-    if (key === clipUrlsLoaded) return;
-    clipUrlsLoaded = key;
-    clipVideos = list.map((url) => {
-        const video = document.createElement('video');
-        video.src = url;
-        video.muted = true;
-        video.playsInline = true;
-        video.preload = 'auto';
-        return video;
-    });
+function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-function startAudio(audioSpec) {
+function triggerRiserWhoosh(gainLevel) {
+    if (!audioCtx) return;
+    const bufferSize = Math.floor(audioCtx.sampleRate * 0.45);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (i / bufferSize);
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(220, audioCtx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(2400, audioCtx.currentTime + 0.42);
+    filter.Q.value = 2.2;
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.002, gainLevel * 0.14), audioCtx.currentTime + 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+
+    src.connect(filter).connect(gain).connect(audioCtx.destination);
+    src.start();
+}
+
+function startAudio(audioSpec, score) {
     stopAudio();
     if (!audioSpec) return;
     const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextCtor) return;
 
     audioCtx = new AudioContextCtor();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = (audioSpec.musicTrackId ?? 1) % 2 === 0 ? 'triangle' : 'sine';
-    osc.frequency.value = 55 + (audioSpec.musicTrackId ?? 1) * 11;
-    gain.gain.value = (audioSpec.masterGain ?? 0.5) * 0.1;
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start();
+    const master = audioSpec.masterGain ?? 0.5;
+
+    // Pad chord
+    const padGain = audioCtx.createGain();
+    padGain.gain.value = master * 0.05;
+    padGain.connect(audioCtx.destination);
+    for (const semi of [0, 3, 7]) {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = midiToFreq((score?.rootMidi ?? 48) + semi);
+        osc.connect(padGain);
+        osc.start();
+    }
+
+    // Seeded arpeggio pulse
+    const stepMs = Math.max(120, Math.round((60 / (score?.bpm ?? 116)) * 500));
+    let step = 0;
+    scoreTimerId = setInterval(() => {
+        if (!audioCtx || audioCtx.state !== 'running' || !score) return;
+        const deg = score.scale[score.pattern[step % score.pattern.length] % score.scale.length];
+        const octave = (step % 4 === 0) ? 12 : 0;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = step % 2 === 0 ? 'sawtooth' : 'sine';
+        osc.frequency.value = midiToFreq(score.rootMidi + deg + octave);
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(260, audioCtx.currentTime + stepMs / 1000);
+
+        gain.gain.setValueAtTime(master * 0.07, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (stepMs / 1000) * 0.9);
+
+        osc.connect(filter).connect(gain).connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + stepMs / 1000);
+        step += 1;
+    }, stepMs);
 }
 
-function triggerAudioHits(elapsedSec, audioSpec) {
+function triggerAudioHits(elapsedSec, audioSpec, plan) {
     if (!audioCtx || !Array.isArray(audioSpec?.hitTimestampsSec)) return;
     audioSpec.hitTimestampsSec.forEach((ts, idx) => {
-        if (elapsedSec >= ts && !firedHits.has(idx)) {
-            firedHits.add(idx);
+        if (elapsedSec >= ts - 0.42 && !firedHits.has(` riser-${idx}`)) {
+            firedHits.add(` riser-${idx}`);
+            triggerRiserWhoosh(audioSpec.masterGain ?? 0.5);
+        }
+        if (elapsedSec >= ts && !firedHits.has(`hit-${idx}`)) {
+            firedHits.add(`hit-${idx}`);
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(110 + (audioSpec.impactCueId ?? 1) * 20, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(32, audioCtx.currentTime + 0.25);
+            const baseFreq = 95 + ((audioSpec.impactCueId ?? 1) + (plan?.score?.pattern[idx % 8] ?? 0)) * 18;
+            osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.26);
             gain.gain.setValueAtTime((audioSpec.masterGain ?? 0.5) * 0.22, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
             osc.connect(gain).connect(audioCtx.destination);
             osc.start();
-            osc.stop(audioCtx.currentTime + 0.3);
+            osc.stop(audioCtx.currentTime + 0.32);
         }
     });
 }
@@ -168,96 +414,138 @@ function drawFreezeFrame(ctx, canvas, movie, spec) {
     }
 }
 
-function drawScene(ctx, canvas, movie, elapsedSec, spec) {
+function drawScene(ctx, canvas, movie, elapsedSec, spec, plan, isPlaying) {
     const { width, height } = canvas;
-    const segments = Array.isArray(spec.segments) ? spec.segments : [];
-    const seg = segments.find((s) => elapsedSec >= s.startSec && elapsedSec < s.startSec + s.durationSec)
-        || segments[segments.length - 1];
+    const segments = plan.segments;
+    let segIndex = segments.findIndex(
+        (s) => elapsedSec >= s.startSec && elapsedSec < s.startSec + s.durationSec
+    );
+    if (segIndex === -1) segIndex = segments.length - 1;
+    const seg = segments[segIndex];
 
-    const segProgress = seg
-        ? Math.min(1, Math.max(0, (elapsedSec - seg.startSec) / Math.max(0.01, seg.durationSec)))
-        : 0;
-
-    const zoom = seg
-        ? (seg.zoomStart ?? 1) + ((seg.zoomEnd ?? 1) - (seg.zoomStart ?? 1)) * segProgress
-        : 1 + Math.sin((elapsedSec / Math.max(1, spec.durationSeconds)) * Math.PI) * 0.08;
-
-    const rng = makeRng(spec.baseSeed);
+    const segProgress = Math.min(1, Math.max(0, (elapsedSec - seg.startSec) / Math.max(0.01, seg.durationSec)));
+    const zoom = seg.zoomStart + (seg.zoomEnd - seg.zoomStart) * segProgress;
+    const panX = seg.panStartX + (seg.panEndX - seg.panStartX) * segProgress;
+    const panY = seg.panStartY + (seg.panEndY - seg.panStartY) * segProgress;
+    const filterStr = FILTER_MAP[seg.filterPreset] || 'none';
     const palette = PALETTE_MAP[spec.freezeFrameStyle] || PALETTE_MAP['poster-noir'];
 
-    ctx.save();
-    ctx.filter = FILTER_MAP[seg?.filterPreset] || 'none';
+    const { primary, secondary } = syncVideosForSegment(seg, segIndex, spec.baseSeed, isPlaying);
 
-    const video = seg && clipVideos.length
-        ? clipVideos[Math.abs(seg.clipIndex ?? 0) % clipVideos.length]
-        : null;
+    ctx.fillStyle = palette[0];
+    ctx.fillRect(0, 0, width, height);
 
-    if (video && video.readyState >= 2) {
-        if (video.paused) {
-            video.playbackRate = seg.playbackRate || 1;
-            video.play().catch(() => { });
-        }
-        const drawW = width * zoom;
-        const drawH = height * zoom;
-        ctx.drawImage(video, (width - drawW) / 2, (height - drawH) / 2, drawW, drawH);
+    let drewVideo = false;
+    if (seg.layout === 'split-v') {
+        const half = width / 2;
+        drewVideo =
+            drawCroppedVideo(ctx, primary, 0, 0, half, height, zoom, panX, panY, filterStr) ||
+            drawCroppedVideo(ctx, secondary, half, 0, half, height, zoom * 1.08, 1 - panX, panY, filterStr);
+        drawCroppedVideo(ctx, secondary || primary, half, 0, half, height, zoom * 1.08, 1 - panX, panY, filterStr);
+    } else if (seg.layout === 'split-h') {
+        const half = height / 2;
+        drewVideo = drawCroppedVideo(ctx, primary, 0, 0, width, half, zoom, panX, panY, filterStr);
+        drawCroppedVideo(ctx, secondary || primary, 0, half, width, half, zoom * 1.08, panX, 1 - panY, filterStr);
+    } else if (seg.layout === 'triptych') {
+        const colW = width / 3;
+        drewVideo = drawCroppedVideo(ctx, primary, 0, 0, colW, height, zoom, panX, panY, filterStr);
+        drawCroppedVideo(ctx, secondary || primary, colW, 0, colW, height, zoom * 1.12, 0.5, panY, filterStr);
+        drawCroppedVideo(ctx, primary, colW * 2, 0, colW, height, zoom * 1.06, 1 - panX, panY, filterStr);
+    } else if (seg.layout === 'pip-corner') {
+        drewVideo = drawCroppedVideo(ctx, primary, 0, 0, width, height, zoom, panX, panY, 'blur(4px) brightness(0.65)');
+        const pw = width * 0.36;
+        const ph = height * 0.36;
+        drawCroppedVideo(ctx, secondary || primary, width - pw - 28, height - ph - 52, pw, ph, 1.08, panX, panY, filterStr);
     } else {
-        const grad = ctx.createLinearGradient(0, 0, width, height);
-        grad.addColorStop(0, palette[0]);
-        grad.addColorStop(1, palette[1]);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, width, height);
-
-        for (let i = 0; i < 18; i++) {
-            const bx = rng() * width;
-            const by = rng() * height;
-            const radius = 24 + rng() * 90;
-            const driftX = Math.sin(elapsedSec * 1.4 + i) * 28;
-            const driftY = Math.cos(elapsedSec * 1.1 + i * 0.7) * 18;
-            ctx.fillStyle = palette[2] + '22';
-            ctx.beginPath();
-            ctx.arc(bx + driftX, by + driftY, radius, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        drewVideo = drawCroppedVideo(ctx, primary, 0, 0, width, height, zoom, panX, panY, filterStr);
     }
-    ctx.restore();
 
+    if (!drewVideo) {
+        drawFreezeFrame(ctx, canvas, movie, spec);
+    }
+
+    // Act slate interstitial for variety
+    if (seg.isActSlate && segProgress < 0.55) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.84)';
+        ctx.fillRect(0, 0, width, height);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = palette[2];
+        ctx.font = `700 ${Math.round(height * 0.055)}px system-ui, sans-serif`;
+        ctx.fillText(plan.actLine || movie.genre || '', width / 2, height * 0.5);
+    }
+
+    const barH = Math.round(height * 0.07);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.fillRect(0, 0, width, barH);
+    ctx.fillRect(0, height - barH, width, barH);
+
+    // Varied title choreography
     const anim = spec.titleAnimation;
     const inSec = anim?.inSec ?? 0.3;
     const holdSec = anim?.holdSec ?? spec.durationSeconds * 0.55;
+    const titleText = spec.freezeFrameCaption || movie.title || '';
 
-    if (anim && elapsedSec >= inSec && elapsedSec <= inSec + holdSec) {
-        const t = Math.min(1, (elapsedSec - inSec) / 0.45);
-        const offsetY = anim.preset === 'slam' ? (1 - t) * -60 : (1 - t) * 24;
-
+    if (elapsedSec >= inSec && elapsedSec <= inSec + holdSec) {
+        const t = Math.min(1, (elapsedSec - inSec) / 0.4);
         ctx.save();
         ctx.globalAlpha = t;
-        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+        ctx.shadowBlur = 12;
         ctx.fillStyle = '#ffffff';
-        ctx.font = `800 ${Math.round(height * 0.1)}px system-ui, sans-serif`;
-        ctx.fillText(spec.freezeFrameCaption || movie.title || '', width / 2, height * 0.44 + offsetY);
 
-        if (anim.billingLine) {
-            ctx.font = `600 ${Math.round(height * 0.042)}px system-ui, sans-serif`;
-            ctx.fillText(anim.billingLine, width / 2, height * 0.63);
-        }
-
-        if (anim.castLine) {
-            ctx.font = `400 ${Math.round(height * 0.032)}px system-ui, sans-serif`;
-            ctx.fillText(anim.castLine, width / 2, height * 0.74);
+        if (plan.titleMode === 'lower-third') {
+            ctx.textAlign = 'left';
+            ctx.font = `800 ${Math.round(height * 0.065)}px system-ui, sans-serif`;
+            ctx.fillText(titleText, 36, height - barH - 42);
+            if (anim?.billingLine) {
+                ctx.fillStyle = palette[2];
+                ctx.font = `600 ${Math.round(height * 0.032)}px system-ui, sans-serif`;
+                ctx.fillText(anim.billingLine, 36, height - barH - 14);
+            }
+        } else if (plan.titleMode === 'top-left-slate') {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = palette[2];
+            ctx.font = `700 ${Math.round(height * 0.034)}px system-ui, sans-serif`;
+            ctx.fillText(anim?.billingLine || movie.genre || '', 36, barH + 34);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 ${Math.round(height * 0.07)}px system-ui, sans-serif`;
+            ctx.fillText(titleText, 36, barH + 76);
+        } else if (plan.titleMode === 'split-wipe') {
+            const slide = (1 - t) * 140;
+            ctx.textAlign = 'center';
+            ctx.font = `800 ${Math.round(height * 0.095)}px system-ui, sans-serif`;
+            ctx.fillText(titleText, width / 2 - slide, height * 0.45);
+            if (anim?.castLine) {
+                ctx.font = `500 ${Math.round(height * 0.032)}px system-ui, sans-serif`;
+                ctx.fillText(anim.castLine, width / 2 + slide, height * 0.66);
+            }
+        } else {
+            const offsetY = (1 - t) * -55;
+            ctx.textAlign = 'center';
+            ctx.font = `800 ${Math.round(height * 0.1)}px system-ui, sans-serif`;
+            ctx.fillText(titleText, width / 2, height * 0.44 + offsetY);
+            if (anim?.billingLine) {
+                ctx.font = `600 ${Math.round(height * 0.04)}px system-ui, sans-serif`;
+                ctx.fillText(anim.billingLine, width / 2, height * 0.64);
+            }
         }
         ctx.restore();
     }
 
-    if (seg?.transitionOut === 'flash-white' && segProgress > 0.85) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(segProgress - 0.85) * 4})`;
+    if (segProgress > 0.85) {
+        const alpha = (segProgress - 0.85) * 4;
+        ctx.fillStyle = seg.transitionOut === 'flash-white'
+            ? `rgba(255, 255, 255, ${alpha})`
+            : `rgba(0, 0, 0, ${alpha * 0.85})`;
         ctx.fillRect(0, 0, width, height);
     }
 
     const overallProgress = Math.min(1, elapsedSec / Math.max(0.1, spec.durationSeconds));
     const barW = Math.min(520, width * 0.65);
     const barX = (width - barW) / 2;
-    const barY = height - 28;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    const barY = height - 22;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
     ctx.fillRect(barX, barY, barW, 5);
     ctx.fillStyle = palette[2];
     ctx.fillRect(barX, barY, barW * overallProgress, 5);
@@ -276,10 +564,11 @@ function playTrailer(movie) {
     const spec = movie.trailer ?? {};
     const baseSeed = hashSeed(spec.seed ?? `${movie.index ?? 0}:${movie.title ?? ''}`);
     const durationSeconds = spec.durationSeconds ?? 7;
-    const resolvedSpec = {
-        ...spec,
-        baseSeed,
-        durationSeconds
+    const resolvedSpec = { ...spec, baseSeed, durationSeconds };
+    const plan = buildEditorialPlan(movie, resolvedSpec, baseSeed, durationSeconds);
+
+    const setToggleLabel = (label) => {
+        if (toggleBtn) toggleBtn.textContent = label;
     };
 
     ensureClipVideos(movie.trailerClips);
@@ -301,8 +590,8 @@ function playTrailer(movie) {
         if (!isPlaying) return;
         const elapsedMs = now - startTime;
         const elapsedSec = Math.min(durationSeconds, elapsedMs / 1000);
-        triggerAudioHits(elapsedSec, resolvedSpec.audio);
-        drawScene(ctx, canvas, movie, elapsedSec, resolvedSpec);
+        triggerAudioHits(elapsedSec, resolvedSpec.audio, plan);
+        drawScene(ctx, canvas, movie, elapsedSec, resolvedSpec, plan, isPlaying);
         updateTimeLabel(elapsedMs);
 
         if (elapsedMs < durationMs) {
@@ -310,7 +599,10 @@ function playTrailer(movie) {
         } else {
             animFrameId = null;
             isPlaying = false;
+            pausedAt = null;
+            pauseAllClips();
             stopAudio();
+            setToggleLabel('Replay');
             drawFreezeFrame(ctx, canvas, movie, resolvedSpec);
         }
     };
@@ -324,21 +616,26 @@ function playTrailer(movie) {
                     cancelAnimationFrame(animFrameId);
                     animFrameId = null;
                 }
-                for (const v of clipVideos) {
-                    if (v) v.pause();
-                }
+                pauseAllClips();
                 stopAudio();
+                setToggleLabel('Resume');
             } else {
                 isPlaying = true;
                 const offset = pausedAt !== null && pausedAt < durationMs ? pausedAt : 0;
                 startTime = performance.now() - offset;
-                startAudio(resolvedSpec.audio);
+                if (offset === 0) {
+                    activeSegmentKey = '';
+                    firedHits.clear();
+                }
+                startAudio(resolvedSpec.audio, plan.score);
+                setToggleLabel('Pause');
                 animFrameId = requestAnimationFrame(tick);
             }
         };
     }
 
-    startAudio(resolvedSpec.audio);
+    setToggleLabel('Pause');
+    startAudio(resolvedSpec.audio, plan.score);
     updateTimeLabel(0);
     animFrameId = requestAnimationFrame(tick);
     modalInstance?.show();

@@ -10,9 +10,12 @@ export const state = {
 
 export function clampStep(value, min = 0, max = 10, step = 0.1) {
     const num = Number(value);
-    if (Number.isNaN(num)) return min;
+    if (!Number.isFinite(num)) return min;
+    const safeStep = Number.isFinite(step) && step > 0 ? step : 0.1;
     const clamped = Math.min(max, Math.max(min, num));
-    return Math.round(clamped / step) * step;
+    const rounded = Math.round(clamped / safeStep) * safeStep;
+    const decimals = (String(safeStep).split('.')[1] || '').length;
+    return Number(rounded.toFixed(decimals));
 }
 
 export function diffParams(prev, next) {
