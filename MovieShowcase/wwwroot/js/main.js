@@ -1,4 +1,4 @@
-import { fetchMoviesPage, fetchMovieMetrics } from './api.js';
+import { fetchMoviesPage, fetchMovieMetrics, fetchTrailerClips, fetchUiLabels } from './api.js';
 import { state, clampStep, diffParams } from './state.js';
 import { renderMoviesTable, updateTableMetrics } from './tableView.js';
 
@@ -19,6 +19,9 @@ const els = {
 
 let debounceTimer = null;
 let activeRequestId = 0;
+let cachedLocale = '';
+let cachedTrailerClips = [];
+let cachedUiLabels = {};
 
 function generateRandomSeed48Plus() {
     const bytes = new Uint8Array(7);
@@ -58,6 +61,27 @@ function syncViewVisibility() {
     els.galleryWrap?.classList.toggle('d-none', !isGallery);
 }
 
+async function getLocaleAssets(locale) {
+    if (cachedLocale === locale && cachedTrailerClips.length > 0 && Object.keys(cachedUiLabels).length > 0) {
+        return { trailerClips: cachedTrailerClips, uiLabels: cachedUiLabels };
+    }
+
+    const [clips, labels] = await Promise.all([
+        fetchTrailerClips(locale),
+        fetchUiLabels(locale)
+    ]);
+
+    cachedLocale = locale;
+    cachedTrailerClips = Array.isArray(clips) ? clips : [];
+    cachedUiLabels = labels && typeof labels === 'object' ? labels : {};
+
+    return { trailerClips: cachedTrailerClips, uiLabels: cachedUiLabels };
+}
+
+function enrichMovies(movies, trailerClips, uiLabels) {
+    return movies.map((m) => ({ ...m, trailerClips, uiLabels }));
+}
+
 async function applyStateChange(prev, { forceFull = false, keepPage = false } = {}) {
     const { structureChanged, metricsChanged, viewChanged } = diffParams(prev, state);
     const requestId = ++activeRequestId;
@@ -71,9 +95,13 @@ async function applyStateChange(prev, { forceFull = false, keepPage = false } = 
 
     try {
         if (forceFull || structureChanged || viewChanged) {
-            const movies = await fetchMoviesPage(state);
+            const [rawMovies, { trailerClips, uiLabels }] = await Promise.all([
+                fetchMoviesPage(state),
+                getLocaleAssets(state.locale)
+            ]);
             if (requestId !== activeRequestId) return;
 
+            const movies = enrichMovies(rawMovies, trailerClips, uiLabels);
             const startIndex = (state.page - 1) * state.pageSize;
             if (state.viewMode === 'table') {
                 renderMoviesTable(movies, startIndex, true);
@@ -98,8 +126,13 @@ async function applyStateChange(prev, { forceFull = false, keepPage = false } = 
         }
 
         if (keepPage) {
-            const movies = await fetchMoviesPage(state);
+            const [rawMovies, { trailerClips, uiLabels }] = await Promise.all([
+                fetchMoviesPage(state),
+                getLocaleAssets(state.locale)
+            ]);
             if (requestId !== activeRequestId) return;
+
+            const movies = enrichMovies(rawMovies, trailerClips, uiLabels);
             renderMoviesTable(movies, (state.page - 1) * state.pageSize, false);
         }
     } catch (err) {

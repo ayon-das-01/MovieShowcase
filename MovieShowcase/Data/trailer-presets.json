@@ -1,0 +1,48 @@
+{
+    "TitleAnimationPresets": [
+        "slam",
+        "drift",
+        "split-reveal",
+        "pulse-zoom",
+        "mask-slide"
+    ],
+    "FreezeFrameStyles": [
+        "poster-noir",
+        "widescreen-ember",
+        "cinema-steel",
+        "amber-vignette"
+    ],
+    "FilterPresets": [
+        "none",
+        "teal-orange",
+        "noir",
+        "bleach-bypass",
+        "warm-grade",
+        "cool-grade"
+    ],
+    "Transitions": [
+        "crossfade",
+        "cut",
+        "wipe-left",
+        "flash-white"
+    ],
+    "MinDurationSeconds": 6,
+    "MaxDurationSeconds": 10,
+    "MinSegments": 3,
+    "MaxSegments": 4,
+    "MinMusicTrackId": 1,
+    "MaxMusicTrackId": 6,
+    "MinImpactCueId": 1,
+    "MaxImpactCueId": 4,
+    "MinGain": 0.45,
+    "MaxGain": 0.8,
+    "DefaultClips": [
+        "/media/clips/clip-01.mp4",
+        "/media/clips/clip-02.mp4",
+        "/media/clips/clip-03.mp4",
+        "/media/clips/clip-04.mp4",
+        "/media/clips/clip-05.mp4"
+    ],
+    "NoneTransition": "none",
+    "DefaultCastSeparator": " • "
+}

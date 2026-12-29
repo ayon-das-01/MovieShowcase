@@ -1,6 +1,7 @@
 {
     "en-US": {
         "bogusLocale": "en",
+        "castSeparator": " & ",
         "genres": [
             "Sci-Fi",
             "Drama",
@@ -31,14 +32,26 @@
             "ONE NIGHT",
             "BEYOND THE FRAME"
         ],
+        "trailerBillingLines": [
+            "COMING SOON",
+            "IN THEATERS THIS SEASON",
+            "A NEW ORIGINAL FEATURE"
+        ],
         "reviewTemplates": [
             "Sharp pacing and a memorable third act.",
             "Strong lead performances, though the finale rushes.",
             "Visually bold with an unexpectedly warm core."
-        ]
+        ],
+        "uiLabels": {
+            "playTrailer": "Play Trailer",
+            "pauseTrailer": "Pause",
+            "detailsAndTrailer": "Details & Trailer",
+            "likes": "Likes"
+        }
     },
     "de-DE": {
         "bogusLocale": "de",
+        "castSeparator": " & ",
         "genres": [
             "Drama",
             "Thriller",
@@ -69,14 +82,26 @@
             "IM SCHATTEN",
             "NEUES KINO"
         ],
+        "trailerBillingLines": [
+            "BALD IM KINO",
+            "DIESE SAISON",
+            "EIN NEUER ORIGINALFILM"
+        ],
         "reviewTemplates": [
             "Dichte Atmosphäre und präzise Kameraarbeit.",
             "Überzeugendes Ensemble mit kleinen Längen in der Mitte.",
             "Mutige Inszenierung, die lange nachwirkt."
-        ]
+        ],
+        "uiLabels": {
+            "playTrailer": "Trailer abspielen",
+            "pauseTrailer": "Pause",
+            "detailsAndTrailer": "Details & Trailer",
+            "likes": "Gefällt mir"
+        }
     },
     "bn-BD": {
         "bogusLocale": null,
+        "castSeparator": " ও ",
         "personNames": [
             "তানভীর আহমেদ",
             "নুসরাত জাহান",
@@ -119,10 +144,21 @@
             "এক রাতে",
             "ফ্রেমের বাইরে"
         ],
+        "trailerBillingLines": [
+            "শীঘ্রই আসছে",
+            "এই মৌসুমে প্রেক্ষাগৃহে",
+            "একটি নতুন মৌলিক চলচ্চিত্র"
+        ],
         "reviewTemplates": [
             "ধারালো গতি আর মনে রাখার মতো তৃতীয় অঙ্ক।",
             "প্রধান অভিনেতাদের দারুণ কাজ, তবে শেষটা একটু দ্রুত।",
             "দৃশ্যগতভাবে সাহসী এবং ভেতরে অপ্রত্যাশিত উষ্ণতা।"
-        ]
+        ],
+        "uiLabels": {
+            "playTrailer": "ট্রেলার দেখুন",
+            "pauseTrailer": "বিরতি",
+            "detailsAndTrailer": "বিস্তারিত ও ট্রেলার",
+            "likes": "পছন্দ"
+        }
     }
 }

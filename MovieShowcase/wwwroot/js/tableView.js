@@ -3,7 +3,6 @@ const moviesByIndex = new Map();
 let openIndex = null;
 
 export function renderMoviesTable(movies, startIndex = 0, clear = false) {
-    
     if (!moviesTbody) return;
     if (clear) moviesByIndex.clear();
     openIndex = null;
@@ -17,7 +16,7 @@ export function renderMoviesTable(movies, startIndex = 0, clear = false) {
         const tr = document.createElement('tr');
         tr.dataset.key = key;
         tr.style.cursor = 'pointer';
-        tr.innerHTML = `<td></td><td></td><td></td><td></td><td></td>`;
+        tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td>';
 
         const [indexTd, genreTd, titleTd, castTd, yearTd] = tr.children;
         indexTd.textContent = String(movie.index ?? key + 1);
@@ -29,7 +28,7 @@ export function renderMoviesTable(movies, startIndex = 0, clear = false) {
         const detailTr = document.createElement('tr');
         detailTr.className = 'd-none bg-light';
         detailTr.dataset.detailFor = key;
-        detailTr.innerHTML = `<td colspan="5"></td>`;
+        detailTr.innerHTML = '<td colspan="5"></td>';
 
         tr.addEventListener('click', () => toggleRow(key, detailTr));
         fragment.append(tr, detailTr);
@@ -82,9 +81,8 @@ function fillDetail(td, movie) {
     td.innerHTML = `
         <div class="p-3 d-flex flex-column flex-md-row gap-3">
             <div class="border rounded p-3 bg-dark text-white" style="min-width: 240px;">
-                <div class="small text-secondary">Trailer Preview</div>
                 <div class="fw-semibold my-2" data-title></div>
-                <button type="button" class="btn btn-sm btn-primary" data-play>▶ Play Trailer</button>
+                <button type="button" class="btn btn-sm btn-primary" data-play></button>
             </div>
             <div class="flex-grow-1 small">
                 <div class="fw-semibold mb-1" data-likes></div>
@@ -93,7 +91,8 @@ function fillDetail(td, movie) {
         </div>`;
 
     td.querySelector('[data-title]').textContent = movie.title ?? '';
-    td.querySelector('[data-likes]').textContent = `Likes: ${movie.likes ?? 0}`;
+    td.querySelector('[data-play]').textContent = movie.uiLabels?.playTrailer ?? '';
+    td.querySelector('[data-likes]').textContent = `${movie.uiLabels?.likes ?? ''}: ${movie.likes ?? 0}`;
 
     const ul = td.querySelector('[data-reviews]');
     for (const r of reviews) {

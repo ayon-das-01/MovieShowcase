@@ -1,4 +1,4 @@
-import { fetchMoviesPage } from './api.js';
+import { fetchMoviesPage, fetchTrailerClips, fetchUiLabels } from './api.js';
 import { state } from './state.js';
 
 const container = document.getElementById('gallery-container');
@@ -8,6 +8,26 @@ const cardsByIndex = new Map();
 let galleryPage = 1;
 let loadingMore = false;
 let observer = null;
+let cachedLocale = '';
+let cachedTrailerClips = [];
+let cachedUiLabels = {};
+
+async function getLocaleAssets(locale) {
+    if (cachedLocale === locale && cachedTrailerClips.length > 0 && Object.keys(cachedUiLabels).length > 0) {
+        return { trailerClips: cachedTrailerClips, uiLabels: cachedUiLabels };
+    }
+
+    const [clips, labels] = await Promise.all([
+        fetchTrailerClips(locale),
+        fetchUiLabels(locale)
+    ]);
+
+    cachedLocale = locale;
+    cachedTrailerClips = Array.isArray(clips) ? clips : [];
+    cachedUiLabels = labels && typeof labels === 'object' ? labels : {};
+
+    return { trailerClips: cachedTrailerClips, uiLabels: cachedUiLabels };
+}
 
 function createCard(movie, globalIndex) {
     const col = document.createElement('div');
@@ -39,7 +59,7 @@ function createCard(movie, globalIndex) {
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
     toggleBtn.className = 'btn btn-sm btn-outline-primary mt-auto';
-    toggleBtn.textContent = 'Details & Trailer';
+    toggleBtn.textContent = movie.uiLabels?.detailsAndTrailer ?? '';
 
     const details = document.createElement('div');
     details.className = 'mt-2 pt-2 border-top small d-none';
@@ -66,11 +86,12 @@ function renderDetails(detailsEl, movie) {
     const reviews = Array.isArray(movie.reviews) ? movie.reviews : [];
     detailsEl.innerHTML = `
     <div class="fw-semibold mb-1" data-likes></div>
-    <button type="button" class="btn btn-sm btn-dark mb-2" data-play>▶ Play Trailer</button>
+    <button type="button" class="btn btn-sm btn-dark mb-2" data-play></button>
     <ul class="list-unstyled mb-0" data-reviews></ul>
   `;
 
-    detailsEl.querySelector('[data-likes]').textContent = `Likes: ${movie.likes ?? 0}`;
+    detailsEl.querySelector('[data-likes]').textContent = `${movie.uiLabels?.likes ?? ''}: ${movie.likes ?? 0}`;
+    detailsEl.querySelector('[data-play]').textContent = movie.uiLabels?.playTrailer ?? '';
 
     const ul = detailsEl.querySelector('[data-reviews]');
     for (const rev of reviews) {
@@ -104,9 +125,18 @@ function setupObserver() {
             loadingMore = true;
             try {
                 galleryPage += 1;
-                const nextMovies = await fetchMoviesPage({ ...state, page: galleryPage });
+                const [nextMovies, { trailerClips, uiLabels }] = await Promise.all([
+                    fetchMoviesPage({ ...state, page: galleryPage }),
+                    getLocaleAssets(state.locale)
+                ]);
                 if (!Array.isArray(nextMovies) || nextMovies.length === 0) return;
-                appendMovies(nextMovies, (galleryPage - 1) * state.pageSize);
+
+                const enriched = nextMovies.map((m) => ({
+                    ...m,
+                    trailerClips,
+                    uiLabels: m.uiLabels ?? uiLabels
+                }));
+                appendMovies(enriched, (galleryPage - 1) * state.pageSize);
             } catch (err) {
                 console.error(err);
             } finally {
@@ -126,6 +156,16 @@ document.addEventListener('gallery:render', (e) => {
         cardsByIndex.clear();
         galleryPage = page;
         container.scrollTop = 0;
+
+        const first = movies[0];
+        if (first?.trailerClips) {
+            cachedLocale = state.locale;
+            cachedTrailerClips = first.trailerClips;
+        }
+        if (first?.uiLabels) {
+            cachedLocale = state.locale;
+            cachedUiLabels = first.uiLabels;
+        }
     }
     appendMovies(movies, (page - 1) * state.pageSize);
     setupObserver();

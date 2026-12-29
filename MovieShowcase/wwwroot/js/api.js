@@ -20,3 +20,17 @@ export async function fetchMovieMetrics(state) {
     if (!res.ok) throw new Error(`Metrics request failed (${res.status})`);
     return res.json();
 }
+
+export async function fetchTrailerClips(locale) {
+    const params = new URLSearchParams({ locale: String(locale || 'en-US') });
+    const res = await fetch(`/api/movies/trailer-clips?${params}`);
+    if (!res.ok) throw new Error(`Trailer clips request failed (${res.status})`);
+    return res.json();
+}
+
+export async function fetchUiLabels(locale) {
+    const params = new URLSearchParams({ locale: String(locale || 'en-US') });
+    const res = await fetch(`/api/movies/ui-labels?${params}`);
+    if (!res.ok) throw new Error(`UI labels request failed (${res.status})`);
+    return res.json();
+}

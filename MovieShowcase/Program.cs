@@ -42,4 +42,20 @@ app.MapGet("/api/movies/metrics", (
     return Results.Ok(generator.GetMetricsPage(safeLocale, parsedSeed, likes, reviews, safePage, safeSize));
 });
 
+app.MapGet("/api/movies/trailer-clips", (
+    string? locale,
+    MovieGeneratorService generator) =>
+{
+    var safeLocale = string.IsNullOrWhiteSpace(locale) ? "en-US" : locale;
+    return Results.Ok(generator.GetTrailerClips(safeLocale));
+});
+
+app.MapGet("/api/movies/ui-labels", (
+    string? locale,
+    MovieGeneratorService generator) =>
+{
+    var safeLocale = string.IsNullOrWhiteSpace(locale) ? "en-US" : locale;
+    return Results.Ok(generator.GetUiLabels(safeLocale));
+});
+
 app.Run();
